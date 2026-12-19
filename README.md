@@ -1,78 +1,80 @@
 # AngularScaleBar
 
-PixInsight 用のスクリプト（PJSR）です。プレートソルブ済みの天体写真に、「1°」のような角度スケールを描き込みます。形はバーか円を選べます。
+English | [日本語](README.ja.md)
 
-画像の天文学的解（ImageSolver などの結果）を使い、空の上での実際の角距離からバーの長さを決めます。このため、ピクセルスケールの平均値から計算する方法と違い、描いた位置で正しい長さになります。歪み補正（スプライン）を含む解でも同じです。
+A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle.
 
-## 動作環境
+The length is measured on the sky using the image's astrometric solution (from ImageSolver, for example), not calculated from an average pixel scale. The scale is therefore correct at the position where it is drawn, including with solutions that contain distortion correction (splines).
 
-- PixInsight 1.9.4 以降（V8 ランタイム）。1.9.6 で動作を確認しています。
-- 対象の画像に天文学的解が必要です。先に ImageSolver などでプレートソルブしてください。
+## Requirements
 
-## インストール
+- PixInsight 1.9.4 or later (V8 runtime). Tested on 1.9.6.
+- The target image must have an astrometric solution. Plate-solve it first, for example with ImageSolver.
 
-1. このリポジトリを任意の場所に置きます。
-2. PixInsight で **Script > Feature Scripts…** を開きます。
-3. **Add** を押して `AngularScaleBar.js` のあるフォルダを選び、**Done** を押します。
-4. **Script > Render > AngularScaleBar** に追加されます。
+## Installation
 
-メニューに登録せずに使う場合は、Process Console で次のように実行します。
+1. Put this repository in any folder.
+2. In PixInsight, open **Script > Feature Scripts…**.
+3. Click **Add**, select the folder that contains `AngularScaleBar.js`, and click **Done**.
+4. The script appears as **Script > Render > AngularScaleBar**.
+
+To run it without adding it to the menu, enter this in the Process Console:
 
 ```
 run -x=auto "/path/to/AngularScaleBar/AngularScaleBar.js"
 ```
 
-## 使い方
+## Usage
 
-1. プレートソルブ済みの画像を開きます。
-2. **Script > Render > AngularScaleBar** を起動します。アクティブな画像が対象に選ばれます。
-3. ダイアログ上部に、画像スケール（″/px）、視野の大きさ、選んだ長さが何ピクセルになるかが表示されます。
-4. 長さや位置などを設定して **OK** を押します。
+1. Open a plate-solved image.
+2. Run **Script > Render > AngularScaleBar**. The active image is selected as the target.
+3. The top of the dialog shows the image scale (″/px), the field of view, and the selected length in pixels.
+4. Set the length, position and other options, then click **OK**.
 
-初期設定では、元の画像は変更しません。スケールを描いた新しい画像（`<元のID>_scale`）を作ります。新しい画像には元の天文学的解と FITS キーワードが引き継がれます。
+By default, the original image is not changed. The script draws the scale on a new image named `<original ID>_scale`, which keeps the astrometric solution and FITS keywords of the original.
 
-実際に使った長さ（ピクセル数）と、空の上で測り直した角度は Process Console に出力されます。
+The length used, in pixels, and the angle measured back on the sky are written to the Process Console.
 
-## 設定項目
+## Options
 
-| 項目 | 内容 | 初期値 |
+| Option | Description | Default |
 | --- | --- | --- |
-| Length | スケールの長さ。10°, 5°, 2°, 1°, 30′, 20′, 15′, 10′, 5′, 2′, 1′ から選びます | 1° |
-| Style | `Bar`（水平のバー）または `Circle (diameter)`（直径がその角度の円） | Bar |
-| Use a shorter length if it does not fit | 画像に収まらないとき、収まる中で最も長い候補に自動で切り替えます。候補はバーなら画像幅の 40%、円なら短辺の 40% 以内に限ります | オン |
-| Show label | 「1°」などのラベルを表示します | オン |
-| Position | 左下・中央下・右下・左上・中央上・右上 | 左下 |
-| Margin | 画像の端からの余白。画像の短辺に対する % で指定します（0〜20%） | 3% |
-| Color | 線と文字の色 | 白 |
-| Outline | 見やすくするための縁取り。明るい色には黒、暗い色には白の縁を付けます | オン |
-| Line width (px) | 線の太さ。`Auto` では画像の短辺 ÷ 400 になります（最小 2 px） | Auto |
-| Font size (px) | 文字の大きさ。`Auto` では画像の短辺 ÷ 28 になります（最小 14 px） | Auto |
-| Create a new image | 新しい画像に描きます。オフにすると元の画像に直接描きます（Undo できます） | オン |
-| Apply the screen stretch (STF) to the new image | 現在の STF（画面上のストレッチ）を新しい画像の画素に焼き込みます | オフ |
+| Length | Length of the scale: 10°, 5°, 2°, 1°, 30′, 20′, 15′, 10′, 5′, 2′ or 1′ | 1° |
+| Style | `Bar` (a horizontal bar) or `Circle (diameter)` (a circle whose diameter is the selected angle) | Bar |
+| Use a shorter length if it does not fit | If the selected length does not fit in the image, use the longest one that does, up to 40% of the image width for a bar or 40% of the shorter side for a circle | On |
+| Show label | Show a label such as "1°" | On |
+| Position | Bottom left, bottom center, bottom right, top left, top center or top right | Bottom left |
+| Margin | Distance from the image edges, as a percentage of the shorter side (0–20%) | 3% |
+| Color | Color of the lines and text | White |
+| Outline | Outline for visibility: black around light colors, white around dark colors | On |
+| Line width (px) | Line thickness. `Auto` uses the shorter side ÷ 400 (at least 2 px) | Auto |
+| Font size (px) | Text size. `Auto` uses the shorter side ÷ 28 (at least 14 px) | Auto |
+| Create a new image | Draw on a new image. When off, the script draws directly on the original (this can be undone) | On |
+| Apply the screen stretch (STF) to the new image | Apply the current STF permanently to the pixels of the new image | Off |
 
-設定は PixInsight に保存され、次回起動時に引き継がれます。
+PixInsight saves these settings and restores them the next time you run the script.
 
-## リニア画像と STF について
+## Linear images and STF
 
-リニアの画像に描く場合、新しい画像には元の STF が引き継がれます。PixInsight の画面では元の画像と同じ見え方になりますが、画素はリニアのままです。
+When you draw on a linear image, the new image inherits the original's STF. It looks the same on screen, but its pixels are still linear.
 
-JPEG などに書き出して共有したい場合は、**Apply the screen stretch (STF) to the new image** をオンにしてください。画面の見た目どおりの画素を持つ画像になります。ストレッチ済みの画像に描く場合は、オンにする必要はありません。
+To export the result as a JPEG or similar for sharing, turn on **Apply the screen stretch (STF) to the new image**. The pixels of the new image will then match what you see on screen. You do not need this option for an image that is already stretched.
 
-## 長さの求め方
+## How the length is determined
 
-- **バー**: 指定した位置の水平線分について、両端の画像座標を天球座標に変換し、その角距離（haversine 公式）が指定の角度になる長さを二分法で求めます。
-- **円**: 中心の天球座標から指定の角度だけ離れた点（天球上の小円）を 180 点求め、それぞれを画像座標に戻して多角形として描きます。
-- 中心から離れた位置では、投影の性質上、同じ 1° でもピクセル数がやや長くなります。これは正しい結果です。
+- **Bar**: The script converts the two ends of a horizontal line at the chosen position to celestial coordinates and calculates their angular separation with the haversine formula. It then finds the length that gives the selected angle by bisection.
+- **Circle**: The script calculates 180 points at the same angular distance from the center (a small circle on the sky), converts them back to image coordinates, and draws them as a polygon.
+- Away from the image center, the same 1° can span slightly more pixels because of the projection. This is correct.
 
-## 注意
+## Notes
 
-- グレースケール画像に直接描く場合（Create a new image をオフにした場合）は、色付きの線を描くために画像を RGB に変換します。
-- 狭い視野で 1′ も収まらない場合は、30″ から 1″ までの短い長さも候補に使います。
+- Drawing directly on a grayscale image (with **Create a new image** off) converts it to RGB so that colored lines can be drawn.
+- If even 1′ does not fit in a very narrow field, the script also tries shorter lengths from 30″ down to 1″.
 
-## 更新履歴
+## Changelog
 
-- 1.0.0 — 最初のリリース
+- 1.0.0 — Initial release
 
-## ライセンス
+## License
 
 [MIT License](LICENSE)
