@@ -2,6 +2,10 @@
 
 English | [日本語](README.ja.md)
 
+![Comet C/2026 A2 with a 10′ scale bar at the bottom right](images/sample.jpg)
+
+*Comet C/2026 A2 with a 10′ scale bar. The stars are trailed because the frames were aligned on the comet.*
+
 A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle.
 
 The length is measured on the sky using the image's astrometric solution (from ImageSolver, for example), not calculated from an average pixel scale. The scale is therefore correct at the position where it is drawn, including with solutions that contain distortion correction (splines).
