@@ -72,3 +72,7 @@ JPEG などに書き出して共有したい場合は、**Apply the screen stret
 ## 更新履歴
 
 - 1.0.0 — 最初のリリース
+
+## ライセンス
+
+[MIT License](LICENSE)
