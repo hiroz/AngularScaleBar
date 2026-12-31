@@ -2,9 +2,9 @@
 
 English | [日本語](README.ja.md)
 
-![Comet C/2026 A2 with a 10′ scale bar at the bottom right](images/sample.jpg)
+![Comet C/2026 A2 with north and east arrows at the bottom left and a 10′ scale bar at the bottom right](images/sample.jpg)
 
-*Comet C/2026 A2 with a 10′ scale bar. The stars are trailed because the frames were aligned on the comet.*
+*Comet C/2026 A2 with the N/E compass and a 10′ scale bar. The stars appear as trails because the frames were aligned on the comet.*
 
 A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle. You can also add arrows pointing to celestial north (N) and east (E).
 
