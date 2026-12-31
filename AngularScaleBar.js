@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------------------
 // AngularScaleBar.js
 //
-// 天体写真に「1°」などの角度スケール（スケールバー / 円）を描き込む PJSR スクリプト。
+// 天体写真に角度スケール（スケールバー / 円）と天の北・東を描き込む PJSR スクリプト。
 // 画像の天文学的解（ImageSolver 等でプレートソルブした結果）を使い、
 // 画像上の実際の角距離からバーの長さを求めるので、歪み補正（スプライン）付きの
 // 解でも、その位置での正しい 1° の長さになる。
@@ -14,15 +14,13 @@
 #engine v8
 
 #feature-id    AngularScaleBar : Render > AngularScaleBar
-#feature-info  Draws an angular scale bar (for example 1&deg;) or a circle of \
-               the same angular diameter on a plate-solved image. The length \
-               is measured on the sky with the astrometric solution of the \
-               image.
+#feature-info  Draws an angular scale bar or circle and an optional north/east \
+               compass using the astrometric solution of a plate-solved image.
 
 CoreApplication.ensureMinimumVersion( 1, 9, 4 );
 
 #define TITLE         "AngularScaleBar"
-#define VERSION       "1.0.0"
+#define VERSION       "1.1.0"
 #define SETTINGS_KEY  "AngularScaleBar"
 
 // ----------------------------------------------------------------------------
@@ -51,6 +49,7 @@ function ScaleBarParameters()
    this.style = 0;             // 0 = バー, 1 = 円
    this.autoFit = true;        // 収まらないとき自動で短い長さにする
    this.position = 0;          // POSITION_NAMES のインデックス
+   this.compassPosition = -1;  // -1 = 非表示、それ以外は POSITION_NAMES のインデックス
    this.marginPercent = 3;     // 余白（画像短辺に対する %）
    this.color = 0xffffffff;    // AARRGGBB
    this.outline = true;        // 視認性のための縁取り
@@ -65,6 +64,7 @@ function ScaleBarParameters()
       [ "style",         DataType.Int32   ],
       [ "autoFit",       DataType.Boolean ],
       [ "position",      DataType.Int32   ],
+      [ "compassPosition", DataType.Int32 ],
       [ "marginPercent", DataType.Int32   ],
       [ "color",         DataType.Uint32  ],
       [ "outline",       DataType.Boolean ],
@@ -137,6 +137,36 @@ function imageSeparation( window, x0, y0, x1, y1 )
    let p = toCelestial( window, x0, y0 );
    let q = toCelestial( window, x1, y1 );
    return angularSeparation( p.x, p.y, q.x, q.y );
+}
+
+// 方位マークの原点を挟む天球上の 2 点を投影し、画像上の接線方向を求める。
+// 北と東を別々に求めるので、鏡像や投影による歪みも反映される。
+function compassDirections( window, x, y )
+{
+   let center = toCelestial( window, x, y );
+   let step = Math.min( 0.01, 2*window.resolutionAt( x, y ) );
+   let error = "Cannot determine celestial north and east here. Choose another compass position.";
+   if ( !(step > 0) || Math.abs( center.y ) >= 90 )
+      throw new Error( error );
+
+   let project = function( bearing )
+   {
+      let q = sphericalDestination( center.x, center.y, step, bearing );
+      let p = window.celestialToImage( q.ra, q.dec );
+      if ( !p || !Number.isFinite( p.x ) || !Number.isFinite( p.y ) )
+         throw new Error( error );
+      return p;
+   };
+   let direction = function( bearing, label )
+   {
+      let a = project( bearing ), b = project( bearing + 180 );
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let length = Math.hypot( dx, dy );
+      if ( !(length > 0) )
+         throw new Error( error );
+      return { x: dx/length, y: dy/length, label: label };
+   };
+   return [ direction( 0, "N" ), direction( 90, "E" ) ];
 }
 
 // ----------------------------------------------------------------------------
@@ -418,6 +448,66 @@ function computeLayout( window, P, sizes, metrics )
    return layout;
 }
 
+// 方位マークはスケールと独立に配置する。向きによって外接矩形が変わるので、
+// 円と同様に原点を反復で合わせ、最終位置での方角を使う。
+function computeCompassLayout( window, position, scale )
+{
+   let W = scale.W, H = scale.H, s = scale.sizes;
+   let column = position % 3, bottom = position < 3;
+   let length = Math.max( Math.min( W, H )/16, 1.75*s.fontPx, 8*s.lineWidth );
+   let head = length/4;
+   let labelRadius = length + s.lineWidth/2 + 2*s.outline + s.gap + s.fontPx/2;
+   // 原点と文字中心を囲む矩形に、矢じり・文字・縁取りの分を足す。
+   let pad = Math.ceil( Math.max( head/2 + s.lineWidth/2, s.fontPx/2 ) + s.outline + 2 );
+   let b = scale.bounds;
+   let gap = Math.max( s.fontPx/2, 2*s.lineWidth );
+   let place = function( left, top, right, low )
+   {
+      let x = column == 0 ? s.margin - left :
+              (column == 2 ? W - s.margin - right : (W - left - right)/2);
+      let y = bottom ? H - s.margin - low : s.margin - top;
+
+      // スケールと重なるときは、スケールの位置・角度を保って方位だけ内側に寄せる。
+      if ( x + right > b.x0 - gap && x + left < b.x1 + gap &&
+           y + low > b.y0 - gap && y + top < b.y1 + gap )
+         y = bottom ? b.y0 - gap - low : b.y1 + gap - top;
+      return {
+         x: x, y: y,
+         bounds: { x0: Math.round( x + left ), y0: Math.round( y + top ),
+                   x1: Math.round( x + right ), y1: Math.round( y + low ) }
+      };
+   };
+
+   // 天の極付近などで反復が収束しない場合は、全方位が収まる正方形を使う。
+   let radius = labelRadius + pad;
+   let fit = place( -radius, -radius, radius, radius );
+   // 小さな画像では正方形が収まらなくても、実際の向きなら収まることがある。
+   let pos = place( -pad, -pad, pad, pad );
+   for ( let i = 0; i < 8; ++i )
+   {
+      if ( pos.x <= 0 || pos.x >= W || pos.y <= 0 || pos.y >= H )
+         break;
+      let [n, e] = compassDirections( window, pos.x, pos.y );
+      let next = place( Math.min( 0, n.x, e.x )*labelRadius - pad,
+                        Math.min( 0, n.y, e.y )*labelRadius - pad,
+                        Math.max( 0, n.x, e.x )*labelRadius + pad,
+                        Math.max( 0, n.y, e.y )*labelRadius + pad );
+      if ( Math.hypot( next.x - pos.x, next.y - pos.y ) < 0.05 )
+      {
+         fit = next;
+         break;
+      }
+      pos = next;
+   }
+   let r = fit.bounds;
+   if ( r.x0 < s.margin || r.x1 > W - s.margin || r.y0 < s.margin || r.y1 > H - s.margin )
+      throw new Error( "Cannot fit the N/E compass here. Choose another position or reduce the font or line width." );
+   return {
+      sizes: s, x: fit.x, y: fit.y, bounds: r, length: length, head: head,
+      labelRadius: labelRadius, arrows: compassDirections( window, fit.x, fit.y )
+   };
+}
+
 // ----------------------------------------------------------------------------
 // 描画
 // ----------------------------------------------------------------------------
@@ -457,6 +547,35 @@ function contrastColor( color )
    return (lum > 50) ? 0xff000000 : 0xffffffff;
 }
 
+function drawOverlayText( g, text, x, baseline, color, outline )
+{
+   if ( outline > 0 )
+   {
+      // 文字の縁取り: 周囲 16 方向にずらして描く
+      g.pen = new Pen( contrastColor( color ) );
+      for ( let i = 0; i < 16; ++i )
+      {
+         let a = 2*Math.PI*i/16;
+         g.drawText( x + outline*Math.cos( a ), baseline + outline*Math.sin( a ), text );
+      }
+   }
+   g.pen = new Pen( opaque( color ) );
+   g.drawText( x, baseline, text );
+}
+
+function drawCompassArrows( g, layout )
+{
+   for ( let d of layout.arrows )
+   {
+      let x = layout.x + layout.length*d.x, y = layout.y + layout.length*d.y;
+      let bx = x - layout.head*d.x, by = y - layout.head*d.y;
+      let dx = layout.head*d.y/2, dy = -layout.head*d.x/2;
+      g.drawLine( layout.x, layout.y, x, y );
+      g.drawLine( x, y, bx + dx, by + dy );
+      g.drawLine( x, y, bx - dx, by - dy );
+   }
+}
+
 function renderOverlay( layout, P, font )
 {
    let b = layout.bounds;
@@ -482,8 +601,8 @@ function renderOverlay( layout, P, font )
       for ( let k = 0; k < passes.length; ++k )
       {
          let pass = passes[k];
-         let pen = new Pen( pass.color, s.lineWidth + pass.extra, PenStyle.Solid,
-                            (pass.extra > 0) ? PenCap.Square : PenCap.Flat, PenJoin.Round );
+         let cap = layout.arrows ? PenCap.Round : (pass.extra > 0 ? PenCap.Square : PenCap.Flat);
+         let pen = new Pen( pass.color, s.lineWidth + pass.extra, PenStyle.Solid, cap, PenJoin.Round );
          g.pen = pen;
          if ( layout.bar )
          {
@@ -496,24 +615,21 @@ function renderOverlay( layout, P, font )
          {
             g.strokePolygon( layout.circle.points, pen );
          }
+         else if ( layout.arrows )
+            drawCompassArrows( g, layout );
       }
 
       if ( layout.text )
-      {
-         let t = layout.text;
-         if ( s.outline > 0 )
+         drawOverlayText( g, layout.label, layout.text.x, layout.text.baseline, P.color, s.outline );
+      if ( layout.arrows )
+         for ( let d of layout.arrows )
          {
-            // 文字の縁取り: 周囲 16 方向にずらして描く
-            g.pen = new Pen( contrastColor( P.color ) );
-            for ( let i = 0; i < 16; ++i )
-            {
-               let a = 2*Math.PI*i/16;
-               g.drawText( t.x + s.outline*Math.cos( a ), t.baseline + s.outline*Math.sin( a ), layout.label );
-            }
+            // 文字は矢印の向きによらず正立させる。
+            let r = font.tightBoundingRect( d.label );
+            let x = layout.x + layout.labelRadius*d.x - (r.x0 + r.x1)/2;
+            let baseline = layout.y + layout.labelRadius*d.y - (r.y0 + r.y1)/2;
+            drawOverlayText( g, d.label, x, baseline, P.color, s.outline );
          }
-         g.pen = new Pen( opaque( P.color ) );
-         g.drawText( t.x, t.baseline, layout.label );
-      }
    }
    finally
    {
@@ -526,12 +642,13 @@ function renderOverlay( layout, P, font )
 // 実行
 // ----------------------------------------------------------------------------
 
-// ビットマップを画像の (x, y) に合成する。
+// スケールと方位マークが離れていても、小さなビットマップを別々に合成する。
 // PixInsight 1.9.6 の V8 では Image.blend( Bitmap, Point ) が「numeric value expected」
 // で失敗するため、数値だけの多重定義 blend( bmp, x, y, x0, y0, x1, y1 ) を使う。
-function blendBitmap( image, bmp, x, y )
+function blendOverlays( image, overlays )
 {
-   image.blend( bmp, x, y, 0, 0, bmp.width, bmp.height );
+   for ( let o of overlays )
+      image.blend( o.bmp, o.x, o.y, 0, 0, o.bmp.width, o.bmp.height );
 }
 
 // 例外の内容を文字列にする。PJSR のコアメソッドは Error ではなく文字列を
@@ -559,10 +676,10 @@ function uniqueImageId( base )
    }
 }
 
-// 元画像を RGB でコピーした新しいウィンドウを作り、bmp を合成する。
+// 元画像を RGB でコピーした新しいウィンドウを作り、描画結果を合成する。
 // メタデータ（FITS キーワードと天文学的解）もコピーするので、出力画像も
 // そのまま AnnotateImage 等に使える。
-function createOutputWindow( src, applySTF, bmp, x, y )
+function createOutputWindow( src, applySTF, overlays )
 {
    let sv = src.mainView;
    let si = sv.image;
@@ -582,7 +699,7 @@ function createOutputWindow( src, applySTF, bmp, x, y )
       img.apply( tmp );
    }
    img.resetSelections();
-   blendBitmap( img, bmp, x, y );
+   blendOverlays( img, overlays );
    v.endProcess();
    tmp.free();
 
@@ -618,12 +735,17 @@ function applyScaleBar( window, P )
    let font = makeFont( sizes.fontPx );
    let metrics = fontMetrics( font );
    let layout = computeLayout( window, P, sizes, metrics );
-   let bmp = renderOverlay( layout, P, font );
+   let parts = [ layout ];
+   if ( P.compassPosition >= 0 )
+      parts.push( computeCompassLayout( window, P.compassPosition, layout ) );
+   let overlays = parts.map( part => ( {
+      bmp: renderOverlay( part, P, font ), x: part.bounds.x0, y: part.bounds.y0
+   } ) );
 
    let target;
    if ( P.newImage )
    {
-      target = createOutputWindow( window, P.applySTF, bmp, layout.bounds.x0, layout.bounds.y0 );
+      target = createOutputWindow( window, P.applySTF, overlays );
       target.show();
       target.zoomToOptimalFit();
    }
@@ -637,7 +759,7 @@ function applyScaleBar( window, P )
       view.beginProcess();
       if ( wasGray )
          view.image.colorSpace = ColorSpace.RGB;
-      blendBitmap( view.image, bmp, layout.bounds.x0, layout.bounds.y0 );
+      blendOverlays( view.image, overlays );
       view.endProcess();
       // RGB に変換した場合、G・B チャンネルにもグレーの STF を適用して見た目を保つ
       if ( wasGray )
@@ -658,6 +780,8 @@ function applyScaleBar( window, P )
    else
       console.writeln( "Scale circle          : diameter " + formatAngle( layout.arcmin, true ) + " = ~" +
                        layout.circle.diameterPx.toFixed( 1 ) + " px" );
+   if ( P.compassPosition >= 0 )
+      console.writeln( "Compass (N/E)         : " + POSITION_NAMES[P.compassPosition] );
    console.writeln( "Output                : " + target.mainView.id );
    return layout;
 }
@@ -675,7 +799,8 @@ var ScaleBarDialog = class extends Dialog
       super();
 
       this.P = P;
-      let labelWidth = this.font.width( "Line width (px):" ) + this.logicalPixelsToPhysical( 8 );
+      let labelWidth = Math.max( this.font.width( "Line width (px):" ), this.font.width( "Compass (N/E):" ) ) +
+                       this.logicalPixelsToPhysical( 8 );
 
       let makeLabel = ( text ) =>
       {
@@ -711,8 +836,7 @@ var ScaleBarDialog = class extends Dialog
       this.help_Label.useRichText = true;
       this.help_Label.wordWrapping = true;
       this.help_Label.text = "<p><b>" + TITLE + " " + VERSION + "</b> &mdash; draws an angular scale " +
-                             "(for example 1&deg;) measured on the sky with the astrometric solution " +
-                             "of a plate-solved image.</p>";
+                             "and an optional north/east compass using the astrometric solution of the image.</p>";
       this.help_Label.setMinWidth( this.logicalPixelsToPhysical( 420 ) );
 
       // --- 対象画像
@@ -768,6 +892,15 @@ var ScaleBarDialog = class extends Dialog
          this.position_Combo.addItem( POSITION_NAMES[i] );
       this.position_Combo.currentItem = P.position;
       this.position_Combo.onItemSelected = ( i ) => { P.position = i; };
+
+      this.compass_Combo = new ComboBox( this );
+      this.compass_Combo.addItem( "Off" );
+      for ( let name of POSITION_NAMES )
+         this.compass_Combo.addItem( name );
+      this.compass_Combo.currentItem = P.compassPosition + 1;
+      this.compass_Combo.toolTip = "<p>Draw arrows toward celestial north (N) and east (E) at this position. " +
+                                  "If the compass overlaps the scale, it moves inward.</p>";
+      this.compass_Combo.onItemSelected = ( i ) => { P.compassPosition = i - 1; };
 
       this.margin_Spin = new SpinBox( this );
       this.margin_Spin.setRange( 0, 20 );
@@ -862,7 +995,8 @@ var ScaleBarDialog = class extends Dialog
                          row( [ makeLabel( "" ), this.autoFit_Check ] ),
                          row( [ makeLabel( "" ), this.showLabel_Check ] ) ] ) );
       this.sizer.add( group( "Placement", [
-                         row( [ makeLabel( "Position:" ), this.position_Combo ] ),
+                         row( [ makeLabel( "Scale position:" ), this.position_Combo ] ),
+                         row( [ makeLabel( "Compass (N/E):" ), this.compass_Combo ] ),
                          row( [ makeLabel( "Margin:" ), this.margin_Spin ] ) ] ) );
       this.sizer.add( group( "Appearance", [
                          row( [ makeLabel( "Color:" ), this.color_Combo, this.outline_Check ] ),
