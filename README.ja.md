@@ -1,46 +1,47 @@
 # AngularScaleBar
 
-[English](README.md) | 日本語
+**[最新版をダウンロード](https://github.com/hiroz/AngularScaleBar/releases/latest)** · [English](README.md) · [MITライセンス](LICENSE)
 
-> 内容が異なる場合は、英語版の [README.md](README.md) を優先します。
+**AngularScaleBar** は、天体写真に角度スケールと方角を描き込む無料の PixInsight 用スクリプト（PJSR）です。トリミングした写真でも、バーや円で天体の見かけの大きさを、矢印で天の北（N）と東（E）を伝えられます。
+
+プレートソルブ済みの画像から、バーや円を描く位置での角度と、矢印を置く位置での方角を求めます。初期設定では元画像をそのまま残し、新しい画像に描き込みます。
 
 ![左下に天の北と東を示す矢印、右下に 10′ のスケールバーを入れた C/2026 A2 彗星の写真](images/sample.jpg)
 
-*C/2026 A2 彗星に天の北（N）と東（E）を示す矢印と 10′ のスケールバーを加えました。彗星に合わせて合成したため、星は線状に写っています。*
-
-PixInsight 用のスクリプト（PJSR）です。プレートソルブ済みの天体写真に、「1°」のような角度スケールを描き込みます。形はバーか円を選べます。天の北（N）と東（E）を示す矢印も追加できます。
-
-画像の天文学的解（ImageSolver などの結果）を使い、空の上での実際の角距離からバーの長さを決めます。このため、ピクセルスケールの平均値から計算する方法と違い、描いた位置で正しい長さになります。歪み補正（スプライン）を含む解でも同じです。
-
-## 動作環境
-
-- PixInsight 1.9.4 以降（V8 ランタイム）。1.9.6 で動作を確認しています。
-- 対象の画像に天文学的解が必要です。先に ImageSolver などでプレートソルブしてください。
+*C/2026 A2 彗星。視野は 39.1′ × 27.4′ で、右下のバーが 10 分角を示します。彗星に合わせて合成したため、星は線状に写っています。*
 
 ## インストール
 
-1. このリポジトリを任意の場所に置きます。
-2. PixInsight で **Script > Feature Scripts…** を開きます。
-3. **Add** を押して `AngularScaleBar.js` のあるフォルダを選び、**Done** を押します。
-4. **Script > Render > AngularScaleBar** に追加されます。
+**PixInsight 1.9.4 以降**（V8 ランタイム）が必要です。1.9.6 で動作を確認しています。
 
-メニューに登録せずに使う場合は、Process Console で次のように実行します。
+1. [最新リリース](https://github.com/hiroz/AngularScaleBar/releases/latest)の **Assets** から、名前が `AngularScaleBar-v` で始まる ZIP をダウンロードします。v1.1.0 の場合は `AngularScaleBar-v1.1.0.zip` です。
+2. スクリプトの保存先に ZIP を展開し、PixInsight で **Script → Feature Scripts… → Add** を開きます。
+3. `AngularScaleBar.js` があるフォルダを選び、**Done** を押します。**Script → Render → AngularScaleBar** から起動できるようになります。
+
+**更新する場合**は、登録したフォルダの `AngularScaleBar.js` を新しい ZIP 内の同名ファイルに置き換えます。
+
+<details>
+<summary>メニューに登録せずに試す場合</summary>
+
+展開したスクリプトのパスに書き換えて、Process Console で実行します。
 
 ```
 run -x=auto "/path/to/AngularScaleBar/AngularScaleBar.js"
 ```
 
+</details>
+
 ## 使い方
 
-1. プレートソルブ済みの画像を開きます。
-2. **Script > Render > AngularScaleBar** を起動します。アクティブな画像が対象に選ばれます。
-3. ダイアログ上部に、画像スケール（″/px）、視野の大きさ、選んだ長さが何ピクセルになるかが表示されます。
-4. スケールの長さや位置を設定します。方角も表示するには、**Placement → Compass (N/E)** で矢印を置く位置を選びます。
-5. **OK** を押します。
+1. 画像を開きます。天文学的解がない場合は、先に **Script → Astrometry → ImageSolver** でプレートソルブします。
+2. **Script → Render → AngularScaleBar** を起動し、画面上部で対象画像、画像スケール、視野の大きさを確認します。
+3. 彗星の作例と同じ配置にするには、**Length → 10′**、**Style → Bar**、**Scale position → Bottom right** を選びます。
+4. **Compass (N/E) → Bottom left** を選ぶと、左下に方角の矢印が入ります。初期設定ではオフです。
+5. **Create a new image** にチェックを入れたまま **OK** を押します。新しい画像には元の天文学的解と FITS キーワードが引き継がれます。
 
-初期設定では、元の画像は変更しません。スケールを描いた新しい画像（`<元のID>_scale`）を作ります。新しい画像には元の天文学的解と FITS キーワードが引き継がれます。
+![PixInsight の設定画面。右下に 10′ のバー、左下に方角の矢印を表示する設定](images/dialog.png)
 
-実際に使った長さ（ピクセル数）と、空の上で測り直した角度は Process Console に出力されます。
+円を描くには **Style → Circle (diameter)** を選びます。指定した角度が円の直径になります。Process Console で、実際の長さ（ピクセル数）と出力画像の ID（通常は `<元のID>_scale`）を確認できます。バーの場合は、両端の座標から測り直した角距離も表示されます。
 
 ## 設定項目
 
@@ -78,6 +79,8 @@ JPEG などに書き出して共有したい場合は、**Apply the screen stret
 
 ## 長さの求め方
 
+設定画面のピクセル数は画像中心での目安です。実際に描くときは、画像の天文学的解を使って指定した位置での長さを求めます。歪み補正（スプライン）を含む解にも対応しています。
+
 - **バー**: 指定した位置の水平線分について、両端の画像座標を天球座標に変換し、その角距離（haversine 公式）が指定の角度になる長さを二分法で求めます。
 - **円**: 中心の天球座標から指定の角度だけ離れた点（天球上の小円）を 180 点求め、それぞれを画像座標に戻して多角形として描きます。
 - 中心から離れた位置では、投影の性質上、同じ 1° でもピクセル数がやや長くなります。これは正しい結果です。
@@ -95,3 +98,5 @@ JPEG などに書き出して共有したい場合は、**Apply the screen stret
 ## ライセンス
 
 [MIT License](LICENSE)
+
+内容が異なる場合は、英語版の [README.md](README.md) を優先します。
