@@ -2,11 +2,11 @@
 
 English | [日本語](README.ja.md)
 
-![Comet C/2026 A2 with a 10′ scale bar at the bottom right](images/sample.jpg)
+![Comet C/2026 A2 with north and east arrows at the bottom left and a 10′ scale bar at the bottom right](images/sample.jpg)
 
-*Comet C/2026 A2 with a 10′ scale bar. The stars are trailed because the frames were aligned on the comet.*
+*Comet C/2026 A2 with the N/E compass and a 10′ scale bar. The stars appear as trails because the frames were aligned on the comet.*
 
-A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle.
+A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle. You can also add arrows pointing to celestial north (N) and east (E).
 
 The length is measured on the sky using the image's astrometric solution (from ImageSolver, for example), not calculated from an average pixel scale. The scale is therefore correct at the position where it is drawn, including with solutions that contain distortion correction (splines).
 
@@ -33,7 +33,8 @@ run -x=auto "/path/to/AngularScaleBar/AngularScaleBar.js"
 1. Open a plate-solved image.
 2. Run **Script > Render > AngularScaleBar**. The active image is selected as the target.
 3. The top of the dialog shows the image scale (″/px), the field of view, and the selected length in pixels.
-4. Set the length, position and other options, then click **OK**.
+4. Set the scale length and position. To add direction arrows, choose a position under **Placement → Compass (N/E)**.
+5. Click **OK**.
 
 By default, the original image is not changed. The script draws the scale on a new image named `<original ID>_scale`, which keeps the astrometric solution and FITS keywords of the original.
 
@@ -46,8 +47,9 @@ The length used, in pixels, and the angle measured back on the sky are written t
 | Length | Length of the scale: 10°, 5°, 2°, 1°, 30′, 20′, 15′, 10′, 5′, 2′ or 1′ | 1° |
 | Style | `Bar` (a horizontal bar) or `Circle (diameter)` (a circle whose diameter is the selected angle) | Bar |
 | Use a shorter length if it does not fit | If the selected length does not fit in the image, use the longest one that does, up to 40% of the image width for a bar or 40% of the shorter side for a circle | On |
-| Show label | Show a label such as "1°" | On |
-| Position | Bottom left, bottom center, bottom right, top left, top center or top right | Bottom left |
+| Show label | Show the scale label, such as "1°". The N and E labels stay visible when the compass is on | On |
+| Scale position | Bottom left, bottom center, bottom right, top left, top center or top right | Bottom left |
+| Compass (N/E) | Off or any of the six positions, independent of the scale | Off |
 | Margin | Distance from the image edges, as a percentage of the shorter side (0–20%) | 3% |
 | Color | Color of the lines and text | White |
 | Outline | Outline for visibility: black around light colors, white around dark colors | On |
@@ -57,6 +59,14 @@ The length used, in pixels, and the angle measured back on the sky are written t
 | Apply the screen stretch (STF) to the new image | Apply the current STF permanently to the pixels of the new image | Off |
 
 PixInsight saves these settings and restores them the next time you run the script.
+
+## Compass
+
+![Compass pointing north toward the upper right and east toward the upper left, next to a 10′ scale bar](images/compass.png)
+
+The arrows show celestial north (increasing declination) and east (increasing right ascension). The script calculates each direction separately at the point where the arrows meet, so the compass follows the local orientation even in rotated or mirrored images. The arrow lengths have no angular meaning.
+
+The compass uses the same color, outline, line width and font size as the scale. If the two would overlap, the compass moves toward the inside of the image. The scale stays in place.
 
 ## Linear images and STF
 
@@ -77,6 +87,7 @@ To export the result as a JPEG or similar for sharing, turn on **Apply the scree
 
 ## Changelog
 
+- 1.1.0 — Added an optional N/E compass with independent placement.
 - 1.0.0 — Initial release
 
 ## License
