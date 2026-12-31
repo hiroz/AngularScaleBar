@@ -1,44 +1,47 @@
 # AngularScaleBar
 
-English | [日本語](README.ja.md)
+**[Download the latest release](https://github.com/hiroz/AngularScaleBar/releases/latest)** · [日本語](README.ja.md) · [MIT license](LICENSE)
+
+**AngularScaleBar** is a free PixInsight script (PJSR) that shows scale and orientation in your astrophotos, even after cropping. Draw a bar or circle to show angular size and add optional arrows for celestial north (N) and east (E).
+
+Start with a plate-solved image. The script calculates the scale and compass directions at their respective positions. By default, it draws on a new image and leaves the original untouched.
 
 ![Comet C/2026 A2 with north and east arrows at the bottom left and a 10′ scale bar at the bottom right](images/sample.jpg)
 
-*Comet C/2026 A2 with the N/E compass and a 10′ scale bar. The stars appear as trails because the frames were aligned on the comet.*
-
-A PixInsight script (PJSR) that draws an angular scale, such as 1°, on plate-solved astrophotos. The scale can be a bar or a circle. You can also add arrows pointing to celestial north (N) and east (E).
-
-The length is measured on the sky using the image's astrometric solution (from ImageSolver, for example), not calculated from an average pixel scale. The scale is therefore correct at the position where it is drawn, including with solutions that contain distortion correction (splines).
-
-## Requirements
-
-- PixInsight 1.9.4 or later (V8 runtime). Tested on 1.9.6.
-- The target image must have an astrometric solution. Plate-solve it first, for example with ImageSolver.
+*Comet C/2026 A2, 39.1′ × 27.4′ field of view. The bar at lower right spans 10 arcminutes. The stars appear as trails because the frames were aligned on the comet.*
 
 ## Installation
 
-1. Put this repository in any folder.
-2. In PixInsight, open **Script > Feature Scripts…**.
-3. Click **Add**, select the folder that contains `AngularScaleBar.js`, and click **Done**.
-4. The script appears as **Script > Render > AngularScaleBar**.
+Requires **PixInsight 1.9.4 or later** (V8 runtime). Tested on 1.9.6.
 
-To run it without adding it to the menu, enter this in the Process Console:
+1. Open the [latest release](https://github.com/hiroz/AngularScaleBar/releases/latest). Under **Assets**, download the ZIP whose name starts with `AngularScaleBar-v` (for example, `AngularScaleBar-v1.1.0.zip`).
+2. Extract it to a folder you want to keep. In PixInsight, open **Script → Feature Scripts… → Add**.
+3. Select the folder containing `AngularScaleBar.js` and click **Done**. The script is now available under **Script → Render → AngularScaleBar**.
+
+**Updating?** Replace `AngularScaleBar.js` in the registered folder with the file from the new ZIP.
+
+<details>
+<summary>Run once without adding a menu entry</summary>
+
+In the Process Console, run this command using the path to the extracted script.
 
 ```
 run -x=auto "/path/to/AngularScaleBar/AngularScaleBar.js"
 ```
 
+</details>
+
 ## Usage
 
-1. Open a plate-solved image.
-2. Run **Script > Render > AngularScaleBar**. The active image is selected as the target.
-3. The top of the dialog shows the image scale (″/px), the field of view, and the selected length in pixels.
-4. Set the scale length and position. To add direction arrows, choose a position under **Placement → Compass (N/E)**.
-5. Click **OK**.
+1. Open your image. If it has no astrometric solution, run **Script → Astrometry → ImageSolver** first.
+2. Run **Script → Render → AngularScaleBar**. Check the target image, pixel scale and field of view at the top of the dialog.
+3. To match the comet example, choose **Length → 10′**, **Style → Bar** and **Scale position → Bottom right**.
+4. Set **Compass (N/E) → Bottom left** to add the arrows. The compass is off by default.
+5. Leave **Create a new image** checked and click **OK**. The new image keeps the original's astrometric solution and FITS keywords.
 
-By default, the original image is not changed. The script draws the scale on a new image named `<original ID>_scale`, which keeps the astrometric solution and FITS keywords of the original.
+![AngularScaleBar dialog in PixInsight with a 10′ bar at bottom right and the compass at bottom left](images/dialog.png)
 
-The length used, in pixels, and the angle measured back on the sky are written to the Process Console.
+For a circle, choose **Style → Circle (diameter)**. The selected length is the diameter. The Process Console reports the length in pixels and the output image ID (normally `<original ID>_scale`). For a bar, it also reports the angular separation measured between the endpoints.
 
 ## Options
 
@@ -75,6 +78,8 @@ When you draw on a linear image, the new image inherits the original's STF. It l
 To export the result as a JPEG or similar for sharing, turn on **Apply the screen stretch (STF) to the new image**. The pixels of the new image will then match what you see on screen. You do not need this option for an image that is already stretched.
 
 ## How the length is determined
+
+The pixel length shown in the dialog is an estimate at the center of the image. AngularScaleBar uses the image's astrometric solution at the chosen position, including any spline distortion correction, to draw the final scale.
 
 - **Bar**: The script converts the two ends of a horizontal line at the chosen position to celestial coordinates and calculates their angular separation with the haversine formula. It then finds the length that gives the selected angle by bisection.
 - **Circle**: The script calculates 180 points at the same angular distance from the center (a small circle on the sky), converts them back to image coordinates, and draws them as a polygon.
